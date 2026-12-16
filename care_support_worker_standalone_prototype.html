@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NDIS Care & Support Worker Management Platform</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- React 18 & ReactDOM -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <!-- Babel Standalone for JSX compilation in browser -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 antialiased">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // Lightweight inline SVG icon helper so zero external icon bundles fail
+    const Icon = ({ name, className = "w-4 h-4" }) => {
+      const icons = {
+        shield: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />,
+        users: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></>,
+        briefcase: <><rect width="20" height="14" x="2" y="7" rx="2" ry="2" /><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" /></>,
+        building: <><rect width="16" height="20" x="4" y="2" rx="2" ry="2" /><path d="M9 22v-4h6v4" /><path d="M8 6h.01" /><path d="M16 6h.01" /><path d="M12 6h.01" /><path d="M12 10h.01" /><path d="M12 14h.01" /><path d="M16 10h.01" /><path d="M16 14h.01" /><path d="M8 10h.01" /><path d="M8 14h.01" /></>,
+        mapPin: <><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></>,
+        calendar: <><rect width="18" height="18" x="3" y="4" rx="2" ry="2" /><line x1="16" x2="16" y1="2" y2="6" /><line x1="8" x2="8" y1="2" y2="6" /><line x1="3" x2="21" y1="10" y2="10" /></>,
+        clock: <><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></>,
+        check: <polyline points="20 6 9 17 4 12" />,
+        checkCircle: <><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></>,
+        alert: <><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" /><line x1="12" x2="12" y1="9" y2="13" /><line x1="12" x2="12.01" y1="17" y2="17" /></>,
+        send: <><line x1="22" x2="11" y1="2" y2="13" /><polygon points="22 2 15 22 11 13 2 9 22 2" /></>,
+        download: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" x2="12" y1="15" y2="3" /></>,
+        mail: <><rect width="20" height="16" x="2" y="4" rx="2" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" /></>,
+        lock: <><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></>,
+        x: <><line x1="18" x2="6" y1="6" y2="18" /><line x1="6" x2="18" y1="6" y2="18" /></>,
+        edit: <><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" /></>
+      };
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+          {icons[name] || null}
+        </svg>
+      );
+    };
+
+    const NDIS_SUPPORT_ITEMS = [
+      { code: '01_011_0107_1_1', name: 'Assistance with Self-Care Activities — Weekday Daytime', rate: 67.56, dayType: 'Weekday' },
+      { code: '04_104_0125_6_1', name: 'Access Community, Social & Civic Activities — Weekday', rate: 67.56, dayType: 'Weekday' },
+      { code: '01_013_0107_1_1', name: 'Assistance with Self-Care Activities — Saturday', rate: 95.01, dayType: 'Saturday' },
+      { code: '01_015_0107_1_1', name: 'Assistance with Self-Care Activities — Weekday Evening', rate: 74.41, dayType: 'Evening' }
+    ];
+
+    const INITIAL_PARTICIPANTS = [
+      { id: 'p1', name: 'Marcus Vance', ndisNumber: '430884120', suburb: 'Parramatta NSW 2150', address: '14 Church St, Parramatta NSW 2150', fundingType: 'Plan-Managed', annualBudget: 48000, q2Cap: 12000, spent: 18400, scheduled: 6200, q2Used: 8200 },
+      { id: 'p2', name: 'Elena Rostova', ndisNumber: '430192841', suburb: 'Westmead NSW 2145', address: '88 Hawkesbury Rd, Westmead NSW 2145', fundingType: 'NDIA-Managed', annualBudget: 36000, q2Cap: 9000, spent: 21500, scheduled: 3400, q2Used: 8190 },
+      { id: 'p3', name: 'Chloe Nguyen', ndisNumber: '430551902', suburb: 'Harris Park NSW 2150', address: '22 Wigram St, Harris Park NSW 2150', fundingType: 'Self-Managed', annualBudget: 60000, q2Cap: 15000, spent: 24100, scheduled: 6800, q2Used: 10450 },
+      { id: 'p4', name: 'Noah Williams', ndisNumber: '430771294', suburb: 'Granville NSW 2142', address: '5 South St, Granville NSW 2142', fundingType: 'NDIA-Managed', annualBudget: 24000, q2Cap: 6000, spent: 4200, scheduled: 1800, q2Used: 1500 }
+    ];
+
+    const INITIAL_WORKERS = [
+      { id: 'w1', name: 'Sarah Jenkins', role: 'Casual • SCHADS Level 2.2', suburb: 'Parramatta NSW 2150', distanceKm: 2.4, availability: 'Available 08:00–16:00', clearanceValid: true, clearanceNote: 'NDIS Check & WWCC Active • First Aid expires in 24 days', schadsWarning: null, estMargin: '43.7%', xeroId: 'EMP-SJ-014' },
+      { id: 'w2', name: "Liam O'Connor", role: 'Part-Time • SCHADS Level 2.3', suburb: 'Westmead NSW 2145', distanceKm: 5.1, availability: 'Available 09:00–15:00', clearanceValid: true, clearanceNote: 'All NDIS Clearances Active', schadsWarning: 'Triggers SCHADS Broken Shift Allowance (+$20.82)', estMargin: '36.2%', xeroId: 'EMP-LO-019' },
+      { id: 'w3', name: 'David Chen', role: 'Casual • SCHADS Level 2.1', suburb: 'Granville NSW 2142', distanceKm: 6.0, availability: 'Available 07:00–19:00', clearanceValid: false, clearanceNote: 'BLOCKED: NDIS Worker Screening Check Expired 10 Dec 2026', schadsWarning: null, estMargin: '45.4%', xeroId: 'EMP-DC-022' }
+    ];
+
+    const INITIAL_SHIFTS = [
+      { id: 'SH-409', participantId: 'p1', participantName: 'Marcus Vance', ndisNumber: '430884120', suburb: 'Parramatta NSW 2150', address: '14 Church St, Parramatta NSW 2150', fundingType: 'Plan-Managed', supportCode: '01_011_0107_1_1', supportName: 'Assistance with Self-Care Activities', date: '2026-12-18', dateLabel: 'Fri, 18 Dec 2026', startTime: '09:00 AM', endTime: '01:00 PM', hours: 4.0, ndisRate: 67.56, totalBilled: 270.24, notes: 'Morning personal care + grocery trip to Parramatta Westfield', status: 'pending_dispatch', workerId: null, workerName: null, declineReason: null, shortNotice: true, schadsTag: 'Ordinary Casual (1.25x)', workerGrossEst: 152.00, expiresIn: '1h 42m' },
+      { id: 'SH-408', participantId: 'p3', participantName: 'Chloe Nguyen', ndisNumber: '430551902', suburb: 'Harris Park NSW 2150', address: '22 Wigram St, Harris Park NSW 2150', fundingType: 'Self-Managed', supportCode: '01_013_0107_1_1', supportName: 'Self-Care & Social Support — Saturday', date: '2026-12-19', dateLabel: 'Sat, 19 Dec 2026', startTime: '09:00 AM', endTime: '01:00 PM', hours: 4.0, ndisRate: 95.01, totalBilled: 380.04, notes: 'Community outing & lunch preparation', status: 'offered', workerId: 'w1', workerName: 'Sarah Jenkins', declineReason: null, shortNotice: true, schadsTag: 'Saturday Casual (175%)', workerGrossEst: 212.80, expiresIn: '2h 15m' },
+      { id: 'SH-405', participantId: 'p1', participantName: 'Marcus Vance', ndisNumber: '430884120', suburb: 'Parramatta NSW 2150', address: '14 Church St, Parramatta NSW 2150', fundingType: 'Plan-Managed', supportCode: '01_011_0107_1_1', supportName: 'Self-Care & Community Access', date: '2026-12-16', dateLabel: 'Today • Wed, 16 Dec', startTime: '09:00 AM', endTime: '01:00 PM', hours: 4.0, ndisRate: 67.56, totalBilled: 270.24, notes: 'Assist with meal prep & physiotherapy transport.', status: 'in_progress', workerId: 'w1', workerName: 'Sarah Jenkins', declineReason: null, shortNotice: true, schadsTag: 'Ordinary Casual (1.25x)', workerGrossEst: 152.00 },
+      { id: 'SH-406', participantId: 'p2', participantName: 'Elena Rostova', ndisNumber: '430192841', suburb: 'Westmead NSW 2145', address: '88 Hawkesbury Rd, Westmead NSW 2145', fundingType: 'NDIA-Managed', supportCode: '01_011_0107_1_1', supportName: 'Morning Personal Assistance (Split A)', date: '2026-12-17', dateLabel: 'Thu, 17 Dec 2026', startTime: '07:30 AM', endTime: '09:30 AM', hours: 2.0, ndisRate: 67.56, totalBilled: 135.12, notes: 'Split shift part A (Evening Split B 04:00 PM–07:00 PM)', status: 'confirmed', workerId: 'w1', workerName: 'Sarah Jenkins', declineReason: null, shortNotice: true, schadsTag: 'Broken Shift (+$20.82)', workerGrossEst: 96.82 },
+      { id: 'SH-407', participantId: 'p1', participantName: 'Marcus Vance', ndisNumber: '430884120', suburb: 'Parramatta NSW 2150', address: '14 Church St, Parramatta NSW 2150', fundingType: 'Plan-Managed', supportCode: '04_104_0125_6_1', supportName: 'Community & Social Participation', date: '2026-12-24', dateLabel: 'Thu, 24 Dec 2026', startTime: '10:00 AM', endTime: '02:00 PM', hours: 4.0, ndisRate: 67.56, totalBilled: 270.24, notes: 'Library & community centre visit', status: 'confirmed', workerId: 'w2', workerName: "Liam O'Connor", declineReason: null, shortNotice: false, schadsTag: 'Ordinary Permanent', workerGrossEst: 126.60 }
+    ];
+
+    const INITIAL_BILLING_RECORDS = [
+      { id: 'INV-2026-881', participantName: 'Elena Rostova', ndisNumber: '430192841', fundingType: 'NDIA-Managed', supportCode: '01_011_0107_1_1', dateDelivered: '2026-12-14', hours: 6.0, unitPrice: 67.56, amount: 405.36, gstCode: 'P2', claimType: '', status: 'CSV Ready' },
+      { id: 'INV-2026-882', participantName: 'Marcus Vance', ndisNumber: '430884120', fundingType: 'Plan-Managed', supportCode: '01_011_0107_1_1', dateDelivered: '2026-12-15', hours: 4.0, unitPrice: 67.56, amount: 270.24, gstCode: 'P2', claimType: '', status: 'PDF Queued' },
+      { id: 'INV-2026-883', participantName: 'Chloe Nguyen', ndisNumber: '430551902', fundingType: 'Self-Managed', supportCode: '04_104_0125_6_1', dateDelivered: '2026-12-13', hours: 4.5, unitPrice: 68.89, amount: 310.00, gstCode: 'P2', claimType: '', status: 'Paid ✓' }
+    ];
+
+    const INITIAL_PAYROLL_ROWS = [
+      { workerId: 'w1', workerName: 'Sarah Jenkins', xeroId: 'EMP-SJ-014', ordHours: 16.0, wkndHours: 4.0, allowances: '1 Broken Shift ($20.82)', travelKm: 42.0, grossPay: 900.92, ndisBilled: 1462.10 },
+      { workerId: 'w2', workerName: "Liam O'Connor", xeroId: 'EMP-LO-019', ordHours: 24.0, wkndHours: 0, allowances: 'None', travelKm: 18.0, grossPay: 930.90, ndisBilled: 1621.44 },
+      { workerId: 'w4', workerName: 'Priya Patel', xeroId: 'EMP-PP-008', ordHours: 12.0, wkndHours: 6.0, allowances: '1 Sleepover ($58.40)', travelKm: 24.0, grossPay: 984.50, ndisBilled: 1548.20 }
+    ];
+
+    function App() {
+      // White-label company branding state (customizable for your aunt's business!)
+      const [companyName, setCompanyName] = useState('CareSync Disability Services');
+      const [companyAbn, setCompanyAbn] = useState('51 824 753 556');
+      const [ndisRegNo, setNdisRegNo] = useState('4-0500-98123');
+      const [brandModalOpen, setBrandModalOpen] = useState(false);
+
+      const [activeRole, setActiveRole] = useState('client');
+      const [participants, setParticipants] = useState(INITIAL_PARTICIPANTS);
+      const [workers] = useState(INITIAL_WORKERS);
+      const [shifts, setShifts] = useState(INITIAL_SHIFTS);
+      const [billingRecords, setBillingRecords] = useState(INITIAL_BILLING_RECORDS);
+      const [payrollRows, setPayrollRows] = useState(INITIAL_PAYROLL_ROWS);
+      const [toast, setToast] = useState(null);
+
+      const showToast = (title, description, type = 'success') => setToast({ title, description, type });
+
+      useEffect(() => {
+        if (!toast) return;
+        const t = setTimeout(() => setToast(null), 4500);
+        return () => clearTimeout(t);
+      }, [toast]);
+
+      // Client Portal state
+      const [selectedItemCode, setSelectedItemCode] = useState(NDIS_SUPPORT_ITEMS[0].code);
+      const [reqDate, setReqDate] = useState('2026-12-22');
+      const [reqStartTime, setReqStartTime] = useState('09:00 AM');
+      const [reqHours, setReqHours] = useState(3.5);
+      const [reqNotes, setReqNotes] = useState('Assist with meal prep and local errands');
+      const [cancelConfirmShiftId, setCancelConfirmShiftId] = useState(null);
+
+      // Worker App state
+      const [workerTab, setWorkerTab] = useState('offers');
+      const [decliningShiftId, setDecliningShiftId] = useState(null);
+      const [selectedDeclineReason, setSelectedDeclineReason] = useState('Outside Availability');
+      const [clockOutModalOpen, setClockOutModalOpen] = useState(false);
+      const [providerTravelKm, setProviderTravelKm] = useState('12.5');
+      const [clientTransportKm, setClientTransportKm] = useState('8.0');
+      const [progressNotes, setProgressNotes] = useState('Assisted Marcus with morning personal care routine and weekly grocery shopping.');
+      const [elapsedSeconds, setElapsedSeconds] = useState(8078);
+
+      useEffect(() => {
+        const interval = setInterval(() => setElapsedSeconds((p) => p + 1), 1000);
+        return () => clearInterval(interval);
+      }, []);
+
+      const formatTimer = (secs) => {
+        const h = String(Math.floor(secs / 3600)).padStart(2, '0');
+        const m = String(Math.floor((secs % 3600) / 60)).padStart(2, '0');
+        const s = String(secs % 60).padStart(2, '0');
+        return `${h}:${m}:${s}`;
+      };
+
+      // Admin state
+      const [adminTab, setAdminTab] = useState('dispatch');
+      const [selectedDispatchShiftId, setSelectedDispatchShiftId] = useState('SH-409');
+      const [billingFilter, setBillingFilter] = useState('ALL');
+      const [csvPreviewOpen, setCsvPreviewOpen] = useState(false);
+      const [invoicePreviewRecord, setInvoicePreviewRecord] = useState(null);
+
+      const marcus = participants.find((p) => p.id === 'p1');
+      const selectedSupportItem = NDIS_SUPPORT_ITEMS.find((i) => i.code === selectedItemCode) || NDIS_SUPPORT_ITEMS[0];
+      const estimatedRequestCost = Number((selectedSupportItem.rate * reqHours).toFixed(2));
+      const marcusAvailable = marcus.annualBudget - marcus.spent - marcus.scheduled;
+      const marcusQ2Remaining = marcus.q2Cap - marcus.q2Used;
+
+      const handleClientSubmitJob = (e) => {
+        e.preventDefault();
+        if (estimatedRequestCost > marcusAvailable) {
+          showToast('Budget Limit Exceeded', 'Requested hours exceed your remaining NDIS plan balance.', 'warning');
+          return;
+        }
+        const newId = `SH-${Math.floor(410 + Math.random() * 90)}`;
+        const dateObj = new Date(reqDate + 'T00:00:00');
+        const formattedDate = isNaN(dateObj.getTime())
+          ? reqDate
+          : dateObj.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+
+        const newShift = {
+          id: newId,
+          participantId: 'p1',
+          participantName: marcus.name,
+          ndisNumber: marcus.ndisNumber,
+          suburb: marcus.suburb,
+          address: marcus.address,
+          fundingType: marcus.fundingType,
+          supportCode: selectedSupportItem.code,
+          supportName: selectedSupportItem.name,
+          date: reqDate,
+          dateLabel: formattedDate,
+          startTime: reqStartTime,
+          endTime: 'Calc. End',
+          hours: reqHours,
+          ndisRate: selectedSupportItem.rate,
+          totalBilled: estimatedRequestCost,
+          notes: reqNotes || 'Standard support session',
+          status: 'pending_dispatch',
+          workerId: null,
+          workerName: null,
+          declineReason: null,
+          shortNotice: false,
+          schadsTag: selectedSupportItem.dayType === 'Saturday' ? 'Saturday Casual (175%)' : 'Ordinary Casual (1.25x)',
+          workerGrossEst: Number((reqHours * 38.0).toFixed(2)),
+          expiresIn: '2h 00m'
+        };
+
+        setShifts((prev) => [newShift, ...prev]);
+        setParticipants((prev) =>
+          prev.map((p) =>
+            p.id === 'p1'
+              ? { ...p, scheduled: Number((p.scheduled + estimatedRequestCost).toFixed(2)), q2Used: Number((p.q2Used + estimatedRequestCost).toFixed(2)) }
+              : p
+          )
+        );
+        setSelectedDispatchShiftId(newId);
+        showToast(`Job Request ${newId} Submitted!`, `Added to Admin Dispatch Queue & reserved $${estimatedRequestCost.toFixed(2)} from Q2 budget.`);
+      };
+
+      const handleClientCancelShift = (shift) => {
+        setShifts((prev) => prev.map((s) => (s.id === shift.id ? { ...s, status: 'cancelled' } : s)));
+        if (!shift.shortNotice) {
+          setParticipants((prev) =>
+            prev.map((p) =>
+              p.id === shift.participantId
+                ? { ...p, scheduled: Math.max(0, Number((p.scheduled - shift.totalBilled).toFixed(2))), q2Used: Math.max(0, Number((p.q2Used - shift.totalBilled).toFixed(2))) }
+                : p
+            )
+          );
+          showToast('Shift Cancelled (Free)', 'More than 7 clear days notice given. Funds returned to your budget.');
+        } else {
+          setBillingRecords((prev) => [
+            { id: `CANC-${shift.id}`, participantName: shift.participantName, ndisNumber: shift.ndisNumber, fundingType: shift.fundingType, supportCode: shift.supportCode, dateDelivered: shift.date, hours: shift.hours, unitPrice: shift.ndisRate, amount: shift.totalBilled, gstCode: 'P2', claimType: 'CANC', status: 'PDF Queued' },
+            ...prev
+          ]);
+          showToast('Short-Notice Cancellation Logged', 'Less than 7 clear days notice: NDIS CANC claim queued automatically.', 'warning');
+        }
+        setCancelConfirmShiftId(null);
+      };
+
+      const handleAdminSendOffer = (shiftId, worker) => {
+        setShifts((prev) =>
+          prev.map((s) => (s.id === shiftId ? { ...s, status: 'offered', workerId: worker.id, workerName: worker.name, declineReason: null, expiresIn: '2h 00m' } : s))
+        );
+        showToast(`Shift Offer Sent to ${worker.name}`, 'Switch to "2. Service Worker" above to accept or decline this offer.');
+      };
+
+      const handleWorkerAcceptOffer = (shift) => {
+        setShifts((prev) => prev.map((s) => (s.id === shift.id ? { ...s, status: 'confirmed' } : s)));
+        showToast('Shift Accepted & Confirmed ✓', `${shift.participantName} (${shift.dateLabel}) is locked into your schedule.`);
+      };
+
+      const handleWorkerDeclineOffer = (shift) => {
+        setShifts((prev) =>
+          prev.map((s) => (s.id === shift.id ? { ...s, status: 'pending_dispatch', workerId: null, workerName: null, declineReason: `Declined by Sarah J. (${selectedDeclineReason})` } : s))
+        );
+        setSelectedDispatchShiftId(shift.id);
+        setDecliningShiftId(null);
+        showToast('Shift Offer Declined', `Returned to Admin Dispatch Board with reason: "${selectedDeclineReason}".`, 'warning');
+      };
+
+      const handleWorkerSubmitTimesheet = (shift) => {
+        const totalKm = (parseFloat(providerTravelKm) || 0) + (parseFloat(clientTransportKm) || 0);
+        const kmAllowance = Number((totalKm * 1.05).toFixed(2));
+        const totalWorkerPay = Number((shift.workerGrossEst + kmAllowance).toFixed(2));
+
+        setShifts((prev) => prev.map((s) => (s.id === shift.id ? { ...s, status: 'completed' } : s)));
+        setParticipants((prev) =>
+          prev.map((p) =>
+            p.id === shift.participantId
+              ? { ...p, scheduled: Math.max(0, Number((p.scheduled - shift.totalBilled).toFixed(2))), spent: Number((p.spent + shift.totalBilled).toFixed(2)) }
+              : p
+          )
+        );
+        setBillingRecords((prev) => [
+          { id: `INV-${shift.id}`, participantName: shift.participantName, ndisNumber: shift.ndisNumber, fundingType: shift.fundingType, supportCode: shift.supportCode, dateDelivered: shift.date, hours: shift.hours, unitPrice: shift.ndisRate, amount: shift.totalBilled, gstCode: 'P2', claimType: '', status: shift.fundingType === 'NDIA-Managed' ? 'CSV Ready' : 'PDF Queued' },
+          ...prev
+        ]);
+        setPayrollRows((prev) =>
+          prev.map((row) =>
+            row.workerId === 'w1'
+              ? { ...row, ordHours: row.ordHours + shift.hours, travelKm: Number((row.travelKm + totalKm).toFixed(1)), grossPay: Number((row.grossPay + totalWorkerPay).toFixed(2)), ndisBilled: Number((row.ndisBilled + shift.totalBilled).toFixed(2)) }
+              : row
+          )
+        );
+        setClockOutModalOpen(false);
+        showToast('Timesheet Approved & Synced!', `Added $${shift.totalBilled.toFixed(2)} to Admin Billing and $${totalWorkerPay.toFixed(2)} to SCHADS Payroll.`);
+      };
+
+      const handleBatchSendInvoices = () => {
+        setBillingRecords((prev) =>
+          prev.map((rec) => (rec.fundingType !== 'NDIA-Managed' && rec.status === 'PDF Queued' ? { ...rec, status: 'Sent ✓' } : rec))
+        );
+        showToast('NDIS Tax Invoices Dispatched ✉', 'Compliant GST-Free (P2) PDF invoices emailed to Plan Managers & Self-Managed clients.');
+      };
+
+      const downloadNdiaBulkCsv = () => {
+        const ndiaClaims = billingRecords.filter((b) => b.fundingType === 'NDIA-Managed');
+        const headers = ['RegistrationNumber', 'NDISNumber', 'SupportsDeliveredFrom', 'SupportsDeliveredTo', 'SupportNumber', 'ClaimReference', 'Quantity', 'Hours', 'UnitPrice', 'GSTCode', 'ClaimType'];
+        const rows = ndiaClaims.map((c) => [
+          ndisRegNo.replace(/-/g, ''),
+          c.ndisNumber,
+          c.dateDelivered,
+          c.dateDelivered,
+          c.supportCode,
+          c.id,
+          c.hours.toFixed(2),
+          `${String(Math.floor(c.hours)).padStart(3, '0')}:00`,
+          c.unitPrice.toFixed(2),
+          c.gstCode,
+          c.claimType
+        ]);
+        const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', 'NDIA_20261216_01.csv');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showToast('NDIA Bulk CSV Downloaded', 'Filename "NDIA_20261216_01.csv" (19 chars) complies with myplace portal rules.');
+      };
+
+      const downloadPayrollCsv = () => {
+        const headers = ['EmployeeID', 'WorkerName', 'OrdinaryHours', 'WeekendHours', 'Allowances', 'TravelKM', 'GrossPayAUD'];
+        const rows = payrollRows.map((p) => [p.xeroId, `"${p.workerName}"`, p.ordHours, p.wkndHours, `"${p.allowances}"`, p.travelKm, p.grossPay.toFixed(2)]);
+        const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', 'SCHADS_Payroll_Xero.csv');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showToast('Xero / MYOB Payroll Exported', 'SCHADS ordinary, weekend penalty, and travel KM allowances exported.');
+      };
+
+      const clientShifts = shifts.filter((s) => s.participantId === 'p1' && s.status !== 'cancelled');
+      const workerOffers = shifts.filter((s) => s.workerId === 'w1' && s.status === 'offered');
+      const workerActiveShift = shifts.find((s) => s.workerId === 'w1' && s.status === 'in_progress');
+      const workerUpcomingShifts = shifts.filter((s) => s.workerId === 'w1' && s.status === 'confirmed');
+      const workerCompletedShifts = shifts.filter((s) => s.workerId === 'w1' && s.status === 'completed');
+      const pendingDispatchShifts = shifts.filter((s) => s.status === 'pending_dispatch' || s.status === 'offered');
+      const activeDispatchShift = pendingDispatchShifts.find((s) => s.id === selectedDispatchShiftId) || pendingDispatchShifts[0];
+      const filteredBillingRecords = billingFilter === 'ALL' ? billingRecords : billingRecords.filter((b) => b.fundingType === billingFilter);
+
+      const totalPayrollGross = payrollRows.reduce((acc, r) => acc + r.grossPay, 0);
+      const totalNdisBilled = payrollRows.reduce((acc, r) => acc + r.ndisBilled, 0);
+      const overallMarginPct = (((totalNdisBilled - totalPayrollGross) / totalNdisBilled) * 100).toFixed(1);
+
+      return (
+        <div className="min-h-screen bg-slate-100 text-slate-900 flex flex-col">
+          {/* TOP WHITE-LABEL HEADER & ROLE SWITCHER */}
+          <header className="sticky top-0 z-40 bg-slate-950 text-white border-b border-slate-800 shadow-lg">
+            <div className="max-w-7xl mx-auto px-4 py-3 flex flex-col md:flex-row items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center font-bold text-white shadow-inner">
+                  <Icon name="shield" className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-base tracking-tight">{companyName}</span>
+                    <button
+                      onClick={() => setBrandModalOpen(true)}
+                      title="Customize Company Name & ABN"
+                      className="text-[10px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 px-2 py-0.5 rounded-md flex items-center gap-1 transition"
+                    >
+                      <Icon name="edit" className="w-3 h-3" />
+                      <span>Edit Brand</span>
+                    </button>
+                  </div>
+                  <p className="text-xs text-slate-400">
+                    Interactive NDIS Operations Portal • Switch views to test live workflow
+                  </p>
+                </div>
+              </div>
+
+              {/* 3-Role Switcher */}
+              <div className="flex items-center bg-slate-900 p-1 rounded-xl border border-slate-800 w-full md:w-auto">
+                <button
+                  onClick={() => setActiveRole('client')}
+                  className={`flex-1 md:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+                    activeRole === 'client' ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Icon name="users" className="w-4 h-4" />
+                  <span>1. Client Portal</span>
+                </button>
+
+                <button
+                  onClick={() => setActiveRole('worker')}
+                  className={`flex-1 md:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+                    activeRole === 'worker' ? 'bg-emerald-600 text-white shadow' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Icon name="briefcase" className="w-4 h-4" />
+                  <span>2. Service Worker</span>
+                  {workerOffers.length > 0 && (
+                    <span className="bg-amber-400 text-slate-950 text-[10px] font-extrabold px-1.5 rounded-full">
+                      {workerOffers.length}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  onClick={() => setActiveRole('admin')}
+                  className={`flex-1 md:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+                    activeRole === 'admin' ? 'bg-indigo-600 text-white shadow' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Icon name="building" className="w-4 h-4" />
+                  <span>3. Admin Hub</span>
+                  {pendingDispatchShifts.filter((s) => s.status === 'pending_dispatch').length > 0 && (
+                    <span className="bg-rose-500 text-white text-[10px] font-extrabold px-1.5 rounded-full">
+                      {pendingDispatchShifts.filter((s) => s.status === 'pending_dispatch').length}
+                    </span>
+                  )}
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {/* TOAST NOTIFICATION */}
+          {toast && (
+            <div className="fixed bottom-5 right-5 z-50 max-w-sm bg-slate-900 text-white border border-slate-700 rounded-xl shadow-2xl p-4 flex items-start gap-3">
+              <div className={toast.type === 'warning' ? 'text-amber-400 mt-0.5' : 'text-emerald-400 mt-0.5'}>
+                <Icon name={toast.type === 'warning' ? 'alert' : 'checkCircle'} className="w-5 h-5" />
+              </div>
+              <div className="flex-1">
+                <p className="text-xs font-bold text-white">{toast.title}</p>
+                <p className="text-xs text-slate-300 mt-0.5 leading-relaxed">{toast.description}</p>
+              </div>
+              <button onClick={() => setToast(null)} className="text-slate-400 hover:text-white">
+                <Icon name="x" className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          {/* MAIN WORKSPACE */}
+          <main className="flex-1 py-6 px-4">
+            {/* ==================== 1. CLIENT PORTAL (MOBILE) ==================== */}
+            {activeRole === 'client' && (
+              <div className="max-w-md mx-auto flex flex-col items-center">
+                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">
+                  Participant / Nominee Mobile App (390px)
+                </span>
+                <div className="w-full max-w-[395px] bg-white rounded-[32px] border-[6px] border-slate-900 shadow-2xl overflow-hidden flex flex-col">
+                  <div className="bg-slate-900 text-white px-5 pt-4 pb-4 flex items-center justify-between">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-sm">{companyName.split(' ')[0]} Client</span>
+                        <span className="text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-400/30 px-2 py-0.5 rounded-full">
+                          {marcus.fundingType}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-0.5">{marcus.name} • NDIS #{marcus.ndisNumber}</p>
+                    </div>
+                    <div className="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-xs font-bold text-blue-300">
+                      MV
+                    </div>
+                  </div>
+
+                  <div className="p-4 space-y-4 bg-slate-50 max-h-[760px] overflow-y-auto">
+                    {/* Staggered Budget */}
+                    <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="text-xs font-bold text-slate-900">2026–27 Staggered Plan Budget</span>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${marcus.q2Used / marcus.q2Cap > 0.85 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700'}`}>
+                          {marcus.q2Used / marcus.q2Cap > 0.85 ? 'Near Q2 Cap' : 'Q2 On Track'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 mb-3">
+                        Annual: <strong className="text-slate-700">${marcus.annualBudget.toLocaleString()}</strong> • Q2 Cap: <strong className="text-slate-700">${marcus.q2Cap.toLocaleString()}</strong>
+                      </p>
+                      <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden flex mb-2.5 border border-slate-200">
+                        <div className="bg-blue-600 h-full transition-all" style={{ width: `${Math.min(100, (marcus.spent / marcus.annualBudget) * 100)}%` }} />
+                        <div className="bg-blue-300 h-full transition-all" style={{ width: `${Math.min(100, (marcus.scheduled / marcus.annualBudget) * 100)}%` }} />
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 text-center bg-slate-50 rounded-xl p-2 border border-slate-100">
+                        <div>
+                          <p className="text-[10px] text-slate-500">Spent</p>
+                          <p className="text-xs font-bold text-slate-800">${marcus.spent.toLocaleString()}</p>
+                        </div>
+                        <div className="border-x border-slate-200">
+                          <p className="text-[10px] text-blue-600 font-medium">Scheduled</p>
+                          <p className="text-xs font-bold text-blue-700">${marcus.scheduled.toLocaleString()}</p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] text-emerald-600 font-medium">Available</p>
+                          <p className="text-xs font-bold text-emerald-700">${marcusAvailable.toLocaleString()}</p>
+                        </div>
+                      </div>
+                      <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                        <span className="text-slate-500">Q2 Staggered Cap Left:</span>
+                        <span className="font-bold text-slate-800">${Math.max(0, marcusQ2Remaining).toLocaleString()}</span>
+                      </div>
+                    </div>
+
+                    {/* Submit Job Request */}
+                    <form onSubmit={handleClientSubmitJob} className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wide">Submit Job Request</h3>
+                        <span className="text-[10px] text-blue-600 font-semibold">NDIS Price Capped</span>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">Approved Support Item</label>
+                        <select
+                          value={selectedItemCode}
+                          onChange={(e) => setSelectedItemCode(e.target.value)}
+                          className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-slate-900 font-medium"
+                        >
+                          {NDIS_SUPPORT_ITEMS.map((item) => (
+                            <option key={item.code} value={item.code}>
+                              {item.code} — {item.name.split('—')[0]} (${item.rate}/hr)
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-700 mb-1">Date</label>
+                          <input type="date" value={reqDate} onChange={(e) => setReqDate(e.target.value)} className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2" />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-700 mb-1">Start Time</label>
+                          <select value={reqStartTime} onChange={(e) => setReqStartTime(e.target.value)} className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2">
+                            <option>08:00 AM</option>
+                            <option>09:00 AM</option>
+                            <option>10:00 AM</option>
+                            <option>01:00 PM</option>
+                            <option>04:00 PM</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="text-[11px] font-semibold text-slate-700">Hours Needed</label>
+                          <span className="text-[11px] font-bold text-blue-700">Est. Cost: ${estimatedRequestCost.toFixed(2)}</span>
+                        </div>
+                        <div className="flex items-center justify-between bg-slate-50 border border-slate-300 rounded-xl p-1.5">
+                          <button type="button" onClick={() => setReqHours((h) => Math.max(1, Number((h - 0.5).toFixed(1))))} className="w-8 h-8 rounded-lg bg-white border border-slate-200 font-bold text-slate-700">−</button>
+                          <span className="text-sm font-bold text-slate-900">{reqHours.toFixed(1)} Hours</span>
+                          <button type="button" onClick={() => setReqHours((h) => Math.min(10, Number((h + 0.5).toFixed(1))))} className="w-8 h-8 rounded-lg bg-white border border-slate-200 font-bold text-slate-700">+</button>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">Notes for Support Worker</label>
+                        <input type="text" value={reqNotes} onChange={(e) => setReqNotes(e.target.value)} className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-3 py-2" />
+                      </div>
+
+                      <button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs py-3 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+                        <Icon name="send" className="w-3.5 h-3.5" />
+                        <span>Submit Job Request (${estimatedRequestCost.toFixed(2)})</span>
+                      </button>
+                    </form>
+
+                    {/* Assigned & Requested Shifts */}
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between px-1">
+                        <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wide">My Shifts &amp; Requests</h3>
+                        <span className="text-[11px] text-slate-500">{clientShifts.length} active</span>
+                      </div>
+
+                      {clientShifts.map((shift) => (
+                        <div key={shift.id} className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="text-xs font-bold text-slate-900">{shift.dateLabel}</span>
+                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                              shift.status === 'confirmed' || shift.status === 'in_progress'
+                                ? 'bg-emerald-100 text-emerald-700'
+                                : shift.status === 'completed'
+                                ? 'bg-slate-100 text-slate-600'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}>
+                              {shift.status === 'pending_dispatch' ? 'Awaiting Worker' : shift.status === 'offered' ? 'Worker Offered' : shift.status === 'in_progress' ? 'In Progress' : shift.status === 'completed' ? 'Completed ✓' : 'Confirmed ✓'}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-600">{shift.startTime} ({shift.hours}h) • ${shift.totalBilled.toFixed(2)}</p>
+                          <p className="text-[11px] text-slate-500 mt-0.5">Worker: <strong className="text-slate-700">{shift.workerName || 'Matching nearby worker...'}</strong></p>
+
+                          {shift.status !== 'completed' && shift.status !== 'in_progress' && (
+                            <div className="mt-2.5 pt-2 border-t border-slate-100">
+                              {cancelConfirmShiftId === shift.id ? (
+                                <div className="bg-rose-50 border border-rose-200 rounded-xl p-2.5 space-y-2">
+                                  <p className="text-[10px] text-rose-800 font-medium">
+                                    {shift.shortNotice ? '⚠ Within 7 clear days: NDIS short-notice cancellation rules allow 100% fee claim.' : '✓ More than 7 clear days notice: Free cancellation with full budget refund.'}
+                                  </p>
+                                  <div className="flex gap-2">
+                                    <button onClick={() => handleClientCancelShift(shift)} className="flex-1 bg-rose-600 text-white text-[10px] font-bold py-1.5 rounded-lg">Confirm Cancel</button>
+                                    <button onClick={() => setCancelConfirmShiftId(null)} className="flex-1 bg-white border border-slate-300 text-slate-700 text-[10px] font-bold py-1.5 rounded-lg">Keep Shift</button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <button
+                                  onClick={() => setCancelConfirmShiftId(shift.id)}
+                                  className={`text-[10px] font-bold px-2.5 py-1 rounded-lg border ${shift.shortNotice ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-slate-50 text-slate-600 border-slate-200'}`}
+                                >
+                                  {shift.shortNotice ? 'Cancel Shift (<7d NDIS rule)' : 'Cancel Free'}
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ==================== 2. SERVICE WORKER APP (MOBILE) ==================== */}
+            {activeRole === 'worker' && (
+              <div className="max-w-md mx-auto flex flex-col items-center">
+                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">
+                  Support Worker Mobile App (390px)
+                </span>
+                <div className="w-full max-w-[395px] bg-white rounded-[32px] border-[6px] border-slate-900 shadow-2xl overflow-hidden flex flex-col">
+                  <div className="bg-slate-950 text-white px-5 pt-4 pb-4 flex items-center justify-between">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-sm">Sarah Jenkins</span>
+                        <span className="text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full">Cleared ✓</span>
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-0.5">Casual • SCHADS Level 2.2 ($38.00/hr)</p>
+                    </div>
+                    <div className="w-8 h-8 rounded-full bg-emerald-600 flex items-center justify-center text-xs font-bold text-white">SJ</div>
+                  </div>
+
+                  <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 flex items-center gap-2 text-[11px] text-amber-900 font-medium">
+                    <Icon name="alert" className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    <span>First Aid &amp; CPR (HLTAID011) expires in 24 days</span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-1.5 p-3 bg-slate-100 border-b border-slate-200">
+                    <button
+                      onClick={() => setWorkerTab('offers')}
+                      className={`py-2 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 ${workerTab === 'offers' ? 'bg-amber-600 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200'}`}
+                    >
+                      <span>Offers</span>
+                      <span className={`text-[10px] px-1.5 rounded-full ${workerTab === 'offers' ? 'bg-amber-800 text-white' : 'bg-amber-100 text-amber-800'}`}>{workerOffers.length}</span>
+                    </button>
+                    <button
+                      onClick={() => setWorkerTab('schedule')}
+                      className={`py-2 px-2 rounded-xl text-xs font-bold transition ${workerTab === 'schedule' ? 'bg-blue-600 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200'}`}
+                    >
+                      My Schedule
+                    </button>
+                    <button
+                      onClick={() => setWorkerTab('pay')}
+                      className={`py-2 px-2 rounded-xl text-xs font-bold transition ${workerTab === 'pay' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200'}`}
+                    >
+                      SCHADS Pay
+                    </button>
+                  </div>
+
+                  <div className="p-4 space-y-4 bg-slate-50 max-h-[680px] overflow-y-auto">
+                    {workerTab === 'offers' && (
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wide">Pending Shift Offers</h3>
+                          <span className="text-[11px] text-slate-500">Accept or Decline</span>
+                        </div>
+
+                        {workerOffers.length === 0 ? (
+                          <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center space-y-2">
+                            <div className="text-emerald-500 flex justify-center"><Icon name="checkCircle" className="w-8 h-8" /></div>
+                            <p className="text-xs font-bold text-slate-800">No Pending Offers</p>
+                            <p className="text-[11px] text-slate-500">Admin can dispatch new client requests to you from the Admin Hub.</p>
+                          </div>
+                        ) : (
+                          workerOffers.map((offer) => (
+                            <div key={offer.id} className="bg-amber-50/90 rounded-2xl border-2 border-amber-400 p-4 shadow-sm space-y-3">
+                              <div className="flex items-center justify-between">
+                                <span className="text-[10px] font-extrabold text-amber-900 uppercase">New Offer • Expires {offer.expiresIn || '2h'}</span>
+                                <span className="text-[10px] font-bold bg-white border border-amber-300 text-amber-800 px-2 py-0.5 rounded-full">2.4 km away</span>
+                              </div>
+                              <div>
+                                <p className="text-sm font-bold text-slate-900">{offer.dateLabel} • {offer.startTime}</p>
+                                <p className="text-xs text-slate-700 font-medium mt-0.5">Client: {offer.participantName} ({offer.hours} hrs)</p>
+                                <p className="text-[11px] text-slate-600 flex items-center gap-1 mt-0.5"><Icon name="mapPin" className="w-3 h-3 text-slate-400" />{offer.address}</p>
+                              </div>
+                              <div className="bg-white rounded-xl border border-amber-200 p-2.5 space-y-1">
+                                <div className="flex justify-between text-[11px]">
+                                  <span className="text-slate-500">Award Rate:</span>
+                                  <span className="font-bold text-slate-800">{offer.schadsTag}</span>
+                                </div>
+                                <div className="flex justify-between text-xs">
+                                  <span className="text-slate-600 font-medium">Est. Shift Gross Pay:</span>
+                                  <span className="font-extrabold text-emerald-700">${offer.workerGrossEst.toFixed(2)}</span>
+                                </div>
+                              </div>
+
+                              {decliningShiftId === offer.id ? (
+                                <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 space-y-2">
+                                  <p className="text-[11px] font-bold text-rose-900">Select reason for Admin Dispatch:</p>
+                                  {['Outside Availability', 'Too Far / Travel Distance', 'Personal Commitment'].map((reason) => (
+                                    <button
+                                      key={reason}
+                                      type="button"
+                                      onClick={() => setSelectedDeclineReason(reason)}
+                                      className={`w-full text-left text-[11px] px-2.5 py-1.5 rounded-lg border font-medium ${selectedDeclineReason === reason ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-slate-700 border-slate-200'}`}
+                                    >
+                                      {reason}
+                                    </button>
+                                  ))}
+                                  <div className="flex gap-2 pt-1">
+                                    <button onClick={() => handleWorkerDeclineOffer(offer)} className="flex-1 bg-rose-700 text-white text-xs font-bold py-2 rounded-lg">Confirm Decline</button>
+                                    <button onClick={() => setDecliningShiftId(null)} className="px-3 bg-white border border-slate-300 text-slate-700 text-xs font-bold py-2 rounded-lg">Back</button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="flex gap-2">
+                                  <button onClick={() => handleWorkerAcceptOffer(offer)} className="flex-[2] bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-2.5 rounded-xl shadow-sm flex items-center justify-center gap-1.5">
+                                    <Icon name="check" className="w-4 h-4" />
+                                    <span>Accept Shift</span>
+                                  </button>
+                                  <button onClick={() => setDecliningShiftId(offer.id)} className="flex-1 bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 font-bold text-xs py-2.5 rounded-xl">Decline</button>
+                                </div>
+                              )}
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    )}
+
+                    {workerTab === 'schedule' && (
+                      <div className="space-y-4">
+                        {workerActiveShift ? (
+                          <div className="bg-blue-50 rounded-2xl border-2 border-blue-500 p-4 shadow-sm space-y-3">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] font-extrabold text-blue-900 uppercase">Active Shift • Today</span>
+                              <span className="text-[10px] font-bold bg-blue-600 text-white px-2 py-0.5 rounded-full">In Progress</span>
+                            </div>
+                            <div>
+                              <p className="text-sm font-bold text-slate-900">{workerActiveShift.participantName} ({workerActiveShift.hours} hrs)</p>
+                              <p className="text-[11px] text-slate-600 mt-0.5">{workerActiveShift.address}</p>
+                              <p className="text-[11px] text-blue-700 font-semibold mt-0.5">{workerActiveShift.startTime} – {workerActiveShift.endTime}</p>
+                            </div>
+                            <div className="bg-white rounded-xl border border-blue-200 p-2.5 text-[11px] text-slate-700">
+                              <strong>Care Notes:</strong> {workerActiveShift.notes}
+                            </div>
+                            <div className="text-center py-1">
+                              <p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">GPS Shift Timer</p>
+                              <p className="text-2xl font-mono font-extrabold text-slate-900">{formatTimer(elapsedSeconds)}</p>
+                            </div>
+                            {!clockOutModalOpen ? (
+                              <button onClick={() => setClockOutModalOpen(true)} className="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs py-3 rounded-xl shadow-sm">
+                                Clock Out &amp; Log Travel KM
+                              </button>
+                            ) : (
+                              <div className="bg-white rounded-xl border border-slate-300 p-3 space-y-2.5">
+                                <p className="text-xs font-bold text-slate-900">Post-Shift Timesheet &amp; KM Log</p>
+                                <div className="grid grid-cols-2 gap-2">
+                                  <div>
+                                    <label className="block text-[10px] font-semibold text-slate-600 mb-1">Provider Travel (KM)</label>
+                                    <input type="number" step="0.5" value={providerTravelKm} onChange={(e) => setProviderTravelKm(e.target.value)} className="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-1.5" />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[10px] font-semibold text-slate-600 mb-1">Client Transport (KM)</label>
+                                    <input type="number" step="0.5" value={clientTransportKm} onChange={(e) => setClientTransportKm(e.target.value)} className="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-1.5" />
+                                  </div>
+                                </div>
+                                <div>
+                                  <label className="block text-[10px] font-semibold text-slate-600 mb-1">NDIS Progress Notes</label>
+                                  <textarea rows={2} value={progressNotes} onChange={(e) => setProgressNotes(e.target.value)} className="w-full text-[11px] border border-slate-300 rounded-lg p-2" />
+                                </div>
+                                <div className="flex gap-2">
+                                  <button onClick={() => handleWorkerSubmitTimesheet(workerActiveShift)} className="flex-1 bg-emerald-600 text-white font-bold text-xs py-2 rounded-lg">Submit Timesheet ✓</button>
+                                  <button onClick={() => setClockOutModalOpen(false)} className="px-3 bg-slate-100 text-slate-700 font-bold text-xs py-2 rounded-lg">Cancel</button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 text-xs text-emerald-900 font-medium">
+                            ✓ Today&apos;s active shift has been clocked out and synced to Billing &amp; Payroll!
+                          </div>
+                        )}
+
+                        <div className="space-y-2.5">
+                          <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wide px-1">
+                            Upcoming Confirmed Schedule ({workerUpcomingShifts.length})
+                          </h3>
+                          {workerUpcomingShifts.map((shift) => (
+                            <div key={shift.id} className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
+                              <div className="flex items-center justify-between mb-1">
+                                <span className="text-xs font-bold text-slate-900">{shift.dateLabel}</span>
+                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${shift.schadsTag.includes('Broken') ? 'bg-amber-100 text-amber-800' : shift.schadsTag.includes('Saturday') ? 'bg-purple-100 text-purple-800' : 'bg-emerald-100 text-emerald-700'}`}>
+                                  {shift.schadsTag}
+                                </span>
+                              </div>
+                              <p className="text-xs font-semibold text-slate-800">{shift.startTime} ({shift.hours} hrs) • {shift.participantName}</p>
+                              <p className="text-[11px] text-slate-500 mt-0.5">{shift.address}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {workerTab === 'pay' && (
+                      <div className="space-y-3">
+                        <div className="bg-slate-900 text-white rounded-2xl p-4 shadow-sm space-y-2.5">
+                          <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Weekly SCHADS Award Estimate</p>
+                          <div className="flex items-baseline justify-between">
+                            <span className="text-2xl font-extrabold text-emerald-400">${payrollRows.find((r) => r.workerId === 'w1')?.grossPay.toFixed(2)}</span>
+                            <span className="text-xs text-slate-300">{payrollRows.find((r) => r.workerId === 'w1')?.ordHours}h Ord + 4h Sat</span>
+                          </div>
+                          <div className="pt-2 border-t border-slate-800 space-y-1 text-[11px] text-slate-300">
+                            <div className="flex justify-between"><span>Broken Shift Allowance (1x):</span><span className="font-semibold text-white">$20.82</span></div>
+                            <div className="flex justify-between"><span>Vehicle Allowance ({payrollRows.find((r) => r.workerId === 'w1')?.travelKm} km @ $1.05):</span><span className="font-semibold text-white">${((payrollRows.find((r) => r.workerId === 'w1')?.travelKm || 0) * 1.05).toFixed(2)}</span></div>
+                          </div>
+                        </div>
+                        <div className="space-y-2">
+                          <h4 className="text-xs font-bold text-slate-800 px-1">Submitted Timesheets ({workerCompletedShifts.length})</h4>
+                          {workerCompletedShifts.length === 0 ? (
+                            <p className="text-xs text-slate-500 bg-white p-3.5 rounded-xl border border-slate-200">Clock out of today&apos;s shift in &quot;My Schedule&quot; to see it logged here.</p>
+                          ) : (
+                            workerCompletedShifts.map((s) => (
+                              <div key={s.id} className="bg-white rounded-xl border border-slate-200 p-3 text-xs">
+                                <div className="flex justify-between font-bold text-slate-900"><span>{s.participantName}</span><span className="text-emerald-700">Submitted ✓</span></div>
+                                <p className="text-[11px] text-slate-500 mt-0.5">{s.dateLabel} • {s.hours} hrs • Synced to Xero</p>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ==================== 3. ADMIN COMMAND CENTER (DESKTOP) ==================== */}
+            {activeRole === 'admin' && (
+              <div className="max-w-7xl mx-auto space-y-6">
+                <div className="bg-white rounded-2xl border border-slate-200 p-2 shadow-sm flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[
+                      { id: 'dispatch', label: '1. Location Dispatch & Rostering', badge: pendingDispatchShifts.length },
+                      { id: 'billing', label: '2. Automated Invoicing & NDIA Bulk CSV' },
+                      { id: 'payroll', label: '3. SCHADS Payroll & Margins' },
+                      { id: 'reports', label: '4. Staggered Budget & Gov Reports' }
+                    ].map((t) => (
+                      <button
+                        key={t.id}
+                        onClick={() => setAdminTab(t.id)}
+                        className={`px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 ${adminTab === t.id ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}`}
+                      >
+                        <span>{t.label}</span>
+                        {t.badge !== undefined && <span className="bg-amber-100 text-amber-800 text-[10px] px-2 py-0.5 rounded-full">{t.badge}</span>}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="hidden lg:inline text-xs text-slate-500 px-3">ABN {companyAbn} • NDIS Reg {ndisRegNo}</span>
+                </div>
+
+                {/* ADMIN TAB 1: DISPATCH */}
+                {adminTab === 'dispatch' && (
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div className="lg:col-span-5 space-y-3">
+                      <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wide">Client Job Requests ({pendingDispatchShifts.length})</h2>
+                      {pendingDispatchShifts.map((req) => (
+                        <div
+                          key={req.id}
+                          onClick={() => setSelectedDispatchShiftId(req.id)}
+                          className={`cursor-pointer rounded-2xl border-2 p-4 transition-all ${activeDispatchShift?.id === req.id ? 'bg-amber-50/70 border-amber-400 shadow-md' : 'bg-white border-slate-200'}`}
+                        >
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="text-xs font-extrabold text-amber-900">{req.id} • {req.hours.toFixed(1)} Hours</span>
+                            <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${req.status === 'offered' ? 'bg-blue-100 text-blue-800' : req.declineReason ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'}`}>
+                              {req.status === 'offered' ? `Offered to ${req.workerName}` : req.declineReason ? 'Re-assign Needed' : 'Needs Worker'}
+                            </span>
+                          </div>
+                          <h3 className="text-base font-bold text-slate-900">{req.participantName} <span className="text-xs font-semibold text-slate-500">({req.fundingType})</span></h3>
+                          <p className="text-xs text-slate-600 mt-1">{req.address}</p>
+                          <p className="text-xs text-slate-600">{req.dateLabel} • {req.startTime}</p>
+                          {req.declineReason && (
+                            <div className="mt-2 bg-rose-50 border border-rose-200 text-rose-800 text-[11px] font-semibold px-3 py-1.5 rounded-lg">⚠ {req.declineReason}</div>
+                          )}
+                          <div className="mt-3 pt-2.5 border-t border-slate-200/80 flex items-center justify-between text-xs">
+                            <span className="text-emerald-700 font-bold">✓ Staggered Q2 Budget Verified</span>
+                            <span className="font-bold text-slate-900">${req.totalBilled.toFixed(2)}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="lg:col-span-7 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wide">Available Workers by Proximity &amp; Compliance</h2>
+                        {activeDispatchShift && <span className="text-xs font-semibold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200">Matching: {activeDispatchShift.suburb}</span>}
+                      </div>
+                      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+                        {workers.map((worker, index) => {
+                          const alreadyOffered = activeDispatchShift?.status === 'offered' && activeDispatchShift?.workerId === worker.id;
+                          return (
+                            <div key={worker.id} className={`rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${!worker.clearanceValid ? 'bg-slate-50 border-slate-200 opacity-80' : index === 0 ? 'bg-blue-50/40 border-blue-300' : 'bg-white border-slate-200'}`}>
+                              <div className="space-y-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-sm font-bold text-slate-900">{index + 1}. {worker.name}</span>
+                                  <span className="text-xs font-bold bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full">{worker.distanceKm} km away</span>
+                                </div>
+                                <p className="text-xs text-slate-600">{worker.role} • {worker.availability} • Est. Margin: <strong className="text-emerald-700">{worker.estMargin}</strong></p>
+                                {worker.schadsWarning && <p className="text-xs font-semibold text-amber-700">⚠ {worker.schadsWarning}</p>}
+                                <p className={`text-xs font-semibold ${worker.clearanceValid ? 'text-emerald-700' : 'text-rose-600'}`}>{worker.clearanceNote}</p>
+                              </div>
+                              <div className="shrink-0">
+                                {!worker.clearanceValid ? (
+                                  <button disabled className="px-4 py-2.5 rounded-xl bg-slate-200 text-slate-500 text-xs font-bold cursor-not-allowed">Locked</button>
+                                ) : alreadyOffered ? (
+                                  <span className="inline-block px-4 py-2.5 rounded-xl bg-blue-100 text-blue-800 text-xs font-bold">Offer Sent</span>
+                                ) : (
+                                  <button onClick={() => activeDispatchShift && handleAdminSendOffer(activeDispatchShift.id, worker)} className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm">
+                                    Send Shift Offer
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* ADMIN TAB 2: BILLING */}
+                {adminTab === 'billing' && (
+                  <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                      <div>
+                        <h2 className="text-base font-bold text-slate-900">Automated NDIS Invoicing &amp; Government Bulk Claiming</h2>
+                        <p className="text-xs text-slate-500 mt-0.5">Routes approved shifts by NDIA-Managed (Bulk CSV), Plan-Managed, or Self-Managed</p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <button onClick={() => setCsvPreviewOpen(!csvPreviewOpen)} className="px-3.5 py-2.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold">
+                          {csvPreviewOpen ? 'Hide CSV Preview' : 'Preview myplace CSV'}
+                        </button>
+                        <button onClick={downloadNdiaBulkCsv} className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm flex items-center gap-2">
+                          <Icon name="download" className="w-4 h-4" />
+                          <span>Download NDIA Bulk CSV (&le;20 chars)</span>
+                        </button>
+                        <button onClick={handleBatchSendInvoices} className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm flex items-center gap-2">
+                          <Icon name="mail" className="w-4 h-4" />
+                          <span>Auto-Send Plan &amp; Self PDFs</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {csvPreviewOpen && (
+                      <div className="bg-slate-900 text-emerald-300 rounded-xl p-4 font-mono text-[11px] overflow-x-auto">
+                        <p className="text-slate-400 mb-2"># File: NDIA_20261216_01.csv (19 chars)</p>
+                        <pre>{`RegistrationNumber,NDISNumber,SupportsDeliveredFrom,SupportsDeliveredTo,SupportNumber,ClaimReference,Quantity,UnitPrice,GSTCode,ClaimType\n` + billingRecords.filter((b) => b.fundingType === 'NDIA-Managed').map((b) => `${ndisRegNo.replace(/-/g, '')},${b.ndisNumber},${b.dateDelivered},${b.dateDelivered},${b.supportCode},${b.id},${b.hours.toFixed(2)},${b.unitPrice.toFixed(2)},P2,${b.claimType}`).join('\n')}</pre>
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap gap-2">
+                      {['ALL', 'NDIA-Managed', 'Plan-Managed', 'Self-Managed'].map((type) => (
+                        <button key={type} onClick={() => setBillingFilter(type)} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${billingFilter === type ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'}`}>
+                          {type === 'ALL' ? 'All Funding Streams' : type}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="bg-slate-100 text-slate-700 border-b border-slate-200">
+                            <th className="py-3 px-4 font-bold">Invoice / Ref</th>
+                            <th className="py-3 px-4 font-bold">Participant &amp; NDIS #</th>
+                            <th className="py-3 px-4 font-bold">Funding Type</th>
+                            <th className="py-3 px-4 font-bold">Support Item</th>
+                            <th className="py-3 px-4 font-bold">Total (GST P2)</th>
+                            <th className="py-3 px-4 font-bold">Status</th>
+                            <th className="py-3 px-4 font-bold text-right">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200">
+                          {filteredBillingRecords.map((rec) => (
+                            <tr key={rec.id} className="hover:bg-slate-50">
+                              <td className="py-3 px-4 font-bold text-slate-900">{rec.id} {rec.claimType === 'CANC' && <span className="ml-1 text-[10px] bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded">CANC</span>}</td>
+                              <td className="py-3 px-4"><p className="font-bold text-slate-900">{rec.participantName}</p><p className="text-[11px] text-slate-500">NDIS #{rec.ndisNumber}</p></td>
+                              <td className="py-3 px-4 font-semibold">{rec.fundingType}</td>
+                              <td className="py-3 px-4 font-mono text-[11px]">{rec.supportCode}</td>
+                              <td className="py-3 px-4 font-bold">${rec.amount.toFixed(2)}</td>
+                              <td className="py-3 px-4 font-bold text-emerald-700">{rec.status}</td>
+                              <td className="py-3 px-4 text-right">
+                                <button onClick={() => setInvoicePreviewRecord(rec)} className="text-xs font-bold text-blue-600 underline">View Tax Invoice</button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                {/* ADMIN TAB 3: PAYROLL */}
+                {adminTab === 'payroll' && (
+                  <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div>
+                        <h2 className="text-base font-bold text-slate-900">SCHADS Award Payroll Summary &amp; Shift Profitability</h2>
+                        <p className="text-xs text-slate-500 mt-0.5">MA000100 rules applied: Ordinary, Saturday 175%, Broken Shift &amp; Travel KM ($1.05/km)</p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <div className="bg-emerald-50 border border-emerald-200 px-3.5 py-2 rounded-xl text-right">
+                          <p className="text-[10px] font-bold text-emerald-800 uppercase">Period Gross Margin</p>
+                          <p className="text-sm font-extrabold text-emerald-700">{overallMarginPct}%</p>
+                        </div>
+                        <button onClick={downloadPayrollCsv} className="px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm flex items-center gap-2">
+                          <Icon name="download" className="w-4 h-4" />
+                          <span>Export Pay Run to Xero / MYOB</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="bg-slate-100 text-slate-700 border-b border-slate-200">
+                            <th className="py-3 px-4 font-bold">Service Worker</th>
+                            <th className="py-3 px-4 font-bold">Xero ID</th>
+                            <th className="py-3 px-4 font-bold">Ord / Wknd Hours</th>
+                            <th className="py-3 px-4 font-bold">SCHADS Allowances</th>
+                            <th className="py-3 px-4 font-bold">Travel KM ($1.05)</th>
+                            <th className="py-3 px-4 font-bold">SCHADS Gross Pay</th>
+                            <th className="py-3 px-4 font-bold">NDIS Billed</th>
+                            <th className="py-3 px-4 font-bold text-right">Net Margin</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200">
+                          {payrollRows.map((row) => (
+                            <tr key={row.workerId} className="hover:bg-slate-50">
+                              <td className="py-3.5 px-4 font-bold text-slate-900">{row.workerName}</td>
+                              <td className="py-3.5 px-4 font-mono text-[11px] text-slate-500">{row.xeroId}</td>
+                              <td className="py-3.5 px-4">{row.ordHours.toFixed(1)}h Ord / {row.wkndHours.toFixed(1)}h Wknd</td>
+                              <td className="py-3.5 px-4 text-slate-600">{row.allowances}</td>
+                              <td className="py-3.5 px-4">{row.travelKm} km (${(row.travelKm * 1.05).toFixed(2)})</td>
+                              <td className="py-3.5 px-4 font-bold">${row.grossPay.toFixed(2)}</td>
+                              <td className="py-3.5 px-4">${row.ndisBilled.toFixed(2)}</td>
+                              <td className="py-3.5 px-4 font-extrabold text-emerald-700 text-right">+${(row.ndisBilled - row.grossPay).toFixed(2)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                {/* ADMIN TAB 4: STAGGERED BUDGET & GOVERNMENT REPORTS */}
+                {adminTab === 'reports' && (
+                  <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div>
+                        <h3 className="text-base font-bold text-slate-900">Participant Annual vs. Staggered Quarterly Drawdown Report</h3>
+                        <p className="text-xs text-slate-500">Live reconciliation of Allocated, Scheduled, and Claimed NDIS funds</p>
+                      </div>
+                      <button onClick={() => showToast('NDIS Audit Pack Generated', 'Compiled participant budget statements, worker screening logs, and signed shift notes.')} className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm flex items-center gap-2">
+                        <Icon name="download" className="w-4 h-4" />
+                        <span>Export Gov / NDIS Audit Pack</span>
+                      </button>
+                    </div>
+                    <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="bg-slate-100 text-slate-700 border-b border-slate-200">
+                            <th className="py-3 px-4 font-bold">Participant</th>
+                            <th className="py-3 px-4 font-bold">Funding Type</th>
+                            <th className="py-3 px-4 font-bold">Annual Allocation</th>
+                            <th className="py-3 px-4 font-bold">Spent + Scheduled</th>
+                            <th className="py-3 px-4 font-bold">Remaining Annual</th>
+                            <th className="py-3 px-4 font-bold">Q2 Staggered Pace</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200">
+                          {participants.map((p) => {
+                            const remAnnual = p.annualBudget - p.spent - p.scheduled;
+                            const q2Pct = Math.round((p.q2Used / p.q2Cap) * 100);
+                            return (
+                              <tr key={p.id} className="hover:bg-slate-50">
+                                <td className="py-3.5 px-4"><p className="font-bold text-slate-900">{p.name}</p><p className="text-[11px] text-slate-500">NDIS #{p.ndisNumber}</p></td>
+                                <td className="py-3.5 px-4 font-semibold">{p.fundingType}</td>
+                                <td className="py-3.5 px-4 font-bold">${p.annualBudget.toLocaleString()}</td>
+                                <td className="py-3.5 px-4">${(p.spent + p.scheduled).toLocaleString()}</td>
+                                <td className="py-3.5 px-4 font-bold text-emerald-700">${remAnnual.toLocaleString()}</td>
+                                <td className="py-3.5 px-4">
+                                  <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${q2Pct >= 85 ? 'bg-amber-100 text-amber-800' : q2Pct < 35 ? 'bg-blue-100 text-blue-800' : 'bg-emerald-100 text-emerald-800'}`}>
+                                    {q2Pct >= 85 ? `Near Q2 Cap (${q2Pct}%)` : q2Pct < 35 ? `Underutilized (${q2Pct}%)` : `On Track (${q2Pct}%)`}
+                                  </span>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </main>
+
+          {/* WHITE-LABEL BRAND CUSTOMIZER MODAL */}
+          {brandModalOpen && (
+            <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+              <div className="bg-white rounded-2xl max-w-md w-full border border-slate-200 shadow-2xl overflow-hidden">
+                <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+                  <h3 className="font-bold text-sm">Customize Company Branding</h3>
+                  <button onClick={() => setBrandModalOpen(false)} className="text-slate-400 hover:text-white"><Icon name="x" className="w-4 h-4" /></button>
+                </div>
+                <div className="p-5 space-y-3 text-xs">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Company Name</label>
+                    <input type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="w-full border border-slate-300 rounded-xl px-3 py-2" />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Australian Business Number (ABN)</label>
+                    <input type="text" value={companyAbn} onChange={(e) => setCompanyAbn(e.target.value)} className="w-full border border-slate-300 rounded-xl px-3 py-2" />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">NDIS Provider Registration Number</label>
+                    <input type="text" value={ndisRegNo} onChange={(e) => setNdisRegNo(e.target.value)} className="w-full border border-slate-300 rounded-xl px-3 py-2" />
+                  </div>
+                  <div className="pt-2 flex justify-end">
+                    <button onClick={() => setBrandModalOpen(false)} className="px-4 py-2 rounded-xl bg-blue-600 text-white font-bold">Apply Branding</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* NDIS TAX INVOICE PREVIEW MODAL */}
+          {invoicePreviewRecord && (
+            <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+              <div className="bg-white rounded-2xl max-w-lg w-full border border-slate-200 shadow-2xl overflow-hidden">
+                <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+                  <div>
+                    <h3 className="font-bold text-sm">NDIS Compliant Tax Invoice Preview</h3>
+                    <p className="text-[11px] text-slate-400">Auto-generated for {invoicePreviewRecord.fundingType}</p>
+                  </div>
+                  <button onClick={() => setInvoicePreviewRecord(null)} className="text-slate-400 hover:text-white"><Icon name="x" className="w-5 h-5" /></button>
+                </div>
+                <div className="p-6 space-y-4 text-xs">
+                  <div className="flex justify-between border-b border-slate-200 pb-4">
+                    <div>
+                      <p className="font-extrabold text-sm text-slate-900">{companyName}</p>
+                      <p className="text-slate-500">ABN: {companyAbn} • NDIS Reg: {ndisRegNo}</p>
+                      <p className="text-slate-500">Parramatta NSW 2150 • Australia</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-bold text-slate-900">{invoicePreviewRecord.id}</p>
+                      <p className="text-slate-500">Date: {invoicePreviewRecord.dateDelivered}</p>
+                      <span className="inline-block mt-1 bg-emerald-100 text-emerald-800 font-bold text-[10px] px-2 py-0.5 rounded">GST-Free Supply (Code P2)</span>
+                    </div>
+                  </div>
+                  <div className="bg-slate-50 rounded-xl p-3 border border-slate-200">
+                    <p className="text-[10px] uppercase font-bold text-slate-500">Participant Details</p>
+                    <p className="font-bold text-slate-900 text-sm mt-0.5">{invoicePreviewRecord.participantName}</p>
+                    <p className="text-slate-600">NDIS Participant Number: <strong>{invoicePreviewRecord.ndisNumber}</strong></p>
+                  </div>
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-300 text-slate-600">
+                        <th className="py-2">NDIS Item Code</th>
+                        <th className="py-2">Hours</th>
+                        <th className="py-2">Unit Rate</th>
+                        <th className="py-2 text-right">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td className="py-2.5 font-mono font-semibold">{invoicePreviewRecord.supportCode}</td>
+                        <td className="py-2.5">{invoicePreviewRecord.hours.toFixed(2)}</td>
+                        <td className="py-2.5">${invoicePreviewRecord.unitPrice.toFixed(2)}</td>
+                        <td className="py-2.5 text-right font-bold">${invoicePreviewRecord.amount.toFixed(2)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <div className="flex justify-between items-center pt-2 border-t border-slate-200">
+                    <span className="text-slate-500">GST (NDIS Section 38-38): $0.00</span>
+                    <span className="text-base font-extrabold text-slate-900">Total Due: ${invoicePreviewRecord.amount.toFixed(2)} AUD</span>
+                  </div>
+                  <div className="pt-2 flex justify-end gap-2">
+                    <button onClick={() => setInvoicePreviewRecord(null)} className="px-4 py-2 rounded-xl bg-slate-100 font-bold">Close</button>
+                    <button
+                      onClick={() => {
+                        showToast(`Invoice ${invoicePreviewRecord.id} Sent`, `Emailed PDF invoice for $${invoicePreviewRecord.amount.toFixed(2)}.`);
+                        setInvoicePreviewRecord(null);
+                      }}
+                      className="px-4 py-2 rounded-xl bg-blue-600 text-white font-bold"
+                    >
+                      Email PDF Invoice
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
